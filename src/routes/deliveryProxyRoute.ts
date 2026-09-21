@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AppConfig } from "../config.js";
 import { buildCacheKey, collectVaryHeaders } from "../cache/cacheKey.js";
 import {
+  isBodyCacheable,
   isContentTypeSupported,
   isMethodCacheable,
   isStatusCacheable,
@@ -228,7 +229,7 @@ export async function registerDeliveryProxyRoutes(
       const bufferExisting =
         metaExisting && method !== "HEAD"
           ? await readBodyBuffer(config, cacheKey)
-          : metaExisting && method === "HEAD"
+          : metaExisting && method === "HEAD" && isStatusCacheable(metaExisting.status)
             ? Buffer.alloc(0)
             : undefined;
 
@@ -256,9 +257,11 @@ export async function registerDeliveryProxyRoutes(
         const dur = Date.now() - t0;
         metrics.upstreamRequestsTotal++;
 
+        const parsed = safeJsonParse(res.body.toString("utf8"));
         const cacheable =
           isMethodCacheable(method) &&
-          isStatusCacheable(res.status, config) &&
+          (method === "HEAD" || isBodyCacheable(parsed)) &&
+          isStatusCacheable(res.status) &&
           isContentTypeSupported(res.headers["content-type"], method) &&
           res.body.byteLength <= config.CACHE_MAX_BODY_BYTES;
 
@@ -292,8 +295,6 @@ export async function registerDeliveryProxyRoutes(
           }
           if (!cacheSaveSkipReason) {
             try {
-              const parsed =
-                res.body.byteLength > 0 ? safeJsonParse(res.body.toString("utf8")) : {};
               const deps = extractDependencyKeys(parsed, {
                 environmentId,
                 mode,
@@ -351,6 +352,7 @@ export async function registerDeliveryProxyRoutes(
           metrics.recordRequest("MISS");
         }
       } else if (
+        result.status >= 500 &&
         metaExisting &&
         bufferExisting !== undefined &&
         withinStaleIfError(metaExisting, config) &&
@@ -383,7 +385,7 @@ export async function registerDeliveryProxyRoutes(
         const bufferExisting =
           metaExisting && method !== "HEAD"
             ? await readBodyBuffer(config, cacheKey)
-            : metaExisting && method === "HEAD"
+            : metaExisting && method === "HEAD" && isStatusCacheable(metaExisting.status)
               ? Buffer.alloc(0)
               : undefined;
         if (

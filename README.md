@@ -42,6 +42,12 @@ Important environment variables:
 
 Full list matches section 10 of the product design document.
 
+Empty JSON bodies, empty item/listing results, and 404 responses are not cached,
+including during purge-and-warm. The next request fetches upstream again.
+Existing empty GET entries and cached 404s are ignored, including for stale fallback.
+The former `CACHE_404_RESPONSES` setting is ignored. Successful HEAD responses
+remain cacheable because HEAD has no response body by design.
+
 ## Docker
 
 ```bash

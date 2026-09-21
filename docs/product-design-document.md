@@ -293,7 +293,6 @@ Default cacheable status codes:
 203
 300
 301
-404
 ```
 
 The proxy should not cache by default:
@@ -301,6 +300,7 @@ The proxy should not cache by default:
 ```text
 401
 403
+404
 429
 500
 502
@@ -308,7 +308,9 @@ The proxy should not cache by default:
 504
 ```
 
-404 caching should be configurable.
+404 responses and empty item/listing results must not be cached, so newly
+published content is visible on the next upstream request. Empty or invalid
+JSON bodies are also excluded. Successful HEAD responses remain cacheable.
 
 ---
 
@@ -915,7 +917,6 @@ CACHE_DEFAULT_TTL_SECONDS=86400
 CACHE_STALE_WHILE_REVALIDATE_SECONDS=3600
 CACHE_STALE_IF_ERROR_SECONDS=86400
 CACHE_MAX_BODY_BYTES=10485760
-CACHE_404_RESPONSES=true
 
 UPSTREAM_WAIT_FOR_NEW_CONTENT=true
 UPSTREAM_TIMEOUT_MS=30000
@@ -1611,4 +1612,3 @@ Recommended build sequence:
 8. What is the maximum expected Kontent response size?
 9. Should failed purge operations block downstream Cloudflare cache purging?
 10. Should the proxy emit dependency keys as headers for debugging or for downstream cache tagging?
-

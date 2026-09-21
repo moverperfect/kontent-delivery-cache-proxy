@@ -5,6 +5,8 @@ import { atomicWriteFile } from "../utils/atomicWrite.js";
 import { sha256Hex } from "../utils/hashing.js";
 import { isoNow, addSeconds } from "../utils/time.js";
 import type { CacheMetadata } from "./cacheMetadata.js";
+import { isBodyCacheable, isStatusCacheable } from "./cachePolicy.js";
+import { safeJsonParse } from "../utils/json.js";
 import {
   addCacheKeyToDependencyIndexes,
   removeCacheKeyFromDependencyIndexes,
@@ -41,10 +43,13 @@ export async function readBodyBuffer(
   cacheKey: string,
 ): Promise<Buffer | undefined> {
   const meta = await readMetadata(config, cacheKey);
-  if (!meta) return undefined;
+  if (!meta || !isStatusCacheable(meta.status)) return undefined;
   const abs = join(config.CACHE_DIR, meta.bodyFile);
   try {
-    return await readFile(abs);
+    const body = await readFile(abs);
+    // Older deployments may have persisted empty results. Never serve them,
+    // including as a stale fallback when upstream is unavailable.
+    return isBodyCacheable(safeJsonParse(body.toString("utf8"))) ? body : undefined;
   } catch {
     return undefined;
   }

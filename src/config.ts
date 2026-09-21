@@ -22,10 +22,6 @@ const envSchema = z.object({
   CACHE_SAVE_MAX_CONCURRENT: z.coerce.number().int().min(0).default(4),
   CACHE_SAVE_WINDOW_MS: z.coerce.number().int().positive().default(1000),
   CACHE_SAVE_MAX_PER_WINDOW: z.coerce.number().int().min(0).default(4),
-  CACHE_404_RESPONSES: z
-    .string()
-    .optional()
-    .transform((v) => v !== "false" && v !== "0"),
 
   UPSTREAM_WAIT_FOR_NEW_CONTENT: z
     .string()
@@ -67,7 +63,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     ...data,
     PURGE_TOKEN: purgeToken,
-    CACHE_404_RESPONSES: data.CACHE_404_RESPONSES ?? true,
     UPSTREAM_WAIT_FOR_NEW_CONTENT: data.UPSTREAM_WAIT_FOR_NEW_CONTENT ?? true,
     DEBUG_HEADERS: data.DEBUG_HEADERS ?? false,
     ENABLE_WARM_ENDPOINT: data.ENABLE_WARM_ENDPOINT ?? false,

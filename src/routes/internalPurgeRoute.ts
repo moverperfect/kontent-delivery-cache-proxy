@@ -12,6 +12,7 @@ import { fetchUpstream } from "../kontent/upstreamClient.js";
 import { extractDependencyKeys } from "../kontent/dependencyExtractor.js";
 import { safeJsonParse } from "../utils/json.js";
 import {
+  isBodyCacheable,
   isContentTypeSupported,
   isMethodCacheable,
   isStatusCacheable,
@@ -95,14 +96,14 @@ export async function registerInternalPurgeRoute(
             method: meta.method,
             headers,
           });
+          const parsedBody = safeJsonParse(res.body.toString("utf8"));
           const cacheable =
             isMethodCacheable(meta.method) &&
-            isStatusCacheable(res.status, config) &&
+            (meta.method === "HEAD" || isBodyCacheable(parsedBody)) &&
+            isStatusCacheable(res.status) &&
             isContentTypeSupported(res.headers["content-type"], meta.method) &&
             res.body.byteLength <= config.CACHE_MAX_BODY_BYTES;
           if (!cacheable) continue;
-          const parsedBody =
-            res.body.byteLength > 0 ? safeJsonParse(res.body.toString("utf8")) : {};
           const deps = extractDependencyKeys(parsedBody, {
             environmentId: meta.environmentId,
             mode: meta.mode,
